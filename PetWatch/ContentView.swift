@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import Playgrounds
 
 @main struct MyApp: App {
@@ -6,20 +7,24 @@ import Playgrounds
         WindowGroup {
             ContentView()
         }
+        .modelContainer(for: Pet.self)
     }
 }
 
 struct ContentView: View {
     var body: some View {
-        Text("Hello, world!")
-            .padding()
+        MainTabView()
     }
 }
 
 #Preview {
-    ContentView()
-}
-
-#Playground {
-    _ = 1 + 2
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try! ModelContainer(for: Pet.self, configurations: config)
+    
+    for pet in Pet.samples {
+        container.mainContext.insert(pet)
+    }
+    
+    return ContentView()
+        .modelContainer(container)
 }
