@@ -77,10 +77,12 @@ struct AppIconView: View {
                     .overlay(
                         Circle()
                             .stroke(Color.black.opacity(0.5), lineWidth: 1)
+                        
                     )
             }
             .frame(width: size, height: size)
             .position(center)
+            .clipShape(Circle())
         }
         .aspectRatio(1, contentMode: .fit)
     }

@@ -83,9 +83,11 @@ final class PetPicture {
 final class PetOwner {
     
     var name: String
+    var age: Int
     
-    init(name: String) {
+    init(name: String, age: Int) {
         self.name = name
+        self.age = age
     }
     
 }

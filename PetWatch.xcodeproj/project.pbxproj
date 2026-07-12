@@ -295,7 +295,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PetWatch/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PetWatch needs your location to show where you and your pets are on the map.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "PetWatch needs Bluetooth access to find and connect to your pet's smart tag.";
+				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "PetWatch needs Bluetooth access to find and connect to your pet's smart tag.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Permission to allow always";
+				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = Hello;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need location data to show local content";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -338,7 +342,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PetWatch/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PetWatch needs your location to show where you and your pets are on the map.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "PetWatch needs Bluetooth access to find and connect to your pet's smart tag.";
+				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "PetWatch needs Bluetooth access to find and connect to your pet's smart tag.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Permission to allow always";
+				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = Hello;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need location data to show local content";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
