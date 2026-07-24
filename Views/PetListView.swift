@@ -9,7 +9,9 @@ import SwiftUI
 import SwiftData
 
 struct PetListView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \Pet.name) private var pets: [Pet]
+    @State private var showingAddPet = false
     
     var body: some View {
         NavigationStack {
@@ -17,8 +19,8 @@ struct PetListView: View {
                 ForEach(pets) { pet in
                     NavigationLink(destination: PetDataView(pet: pet)) {
                         HStack(spacing: 12) {
-                            if let firstPicture = pet.pictures.first,
-                               let uiImage = UIImage(data: firstPicture.imageData) {
+                            if let mainPhotoData = pet.mainPhoto?.imageData ?? pet.pictures.first?.imageData,
+                               let uiImage = UIImage(data: mainPhotoData) {
                                 Image(uiImage: uiImage)
                                     .resizable()
                                     .scaledToFill()
@@ -44,8 +46,21 @@ struct PetListView: View {
                         }
                     }
                 }
+                .onDelete(perform: deletePets)
             }
             .navigationTitle("Pets")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingAddPet = true
+                    } label: {
+                        Label("Add Pet", systemImage: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAddPet) {
+                AddPetView()
+            }
             .overlay {
                 if pets.isEmpty {
                     ContentUnavailableView(
@@ -54,6 +69,14 @@ struct PetListView: View {
                         description: Text("Your pets will appear here once you add them.")
                     )
                 }
+            }
+        }
+    }
+    
+    private func deletePets(offsets: IndexSet) {
+        withAnimation {
+            for index in offsets {
+                modelContext.delete(pets[index])
             }
         }
     }

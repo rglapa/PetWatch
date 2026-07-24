@@ -4,101 +4,102 @@
 //
 
 import SwiftUI
+import SwiftData
+import AccessorySetupKit
 import CoreBluetooth
 
 struct AddTagView: View {
-    @State private var viewModel = BluetoothTagViewModel()
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Pet.name) private var pets: [Pet]
     @Environment(\.dismiss) private var dismiss
+    
+    @State private var selectedPetID: PersistentIdentifier?
+    @State private var locationManager = LocationManager.shared
+    
+    // AccessorySetupKit Session
+    @State private var session = ASAccessorySession()
+    
+    // Optional pre-selected pet ID
+    var preSelectedPetID: PersistentIdentifier?
+    
+    init(preSelectedPetID: PersistentIdentifier? = nil) {
+        self.preSelectedPetID = preSelectedPetID
+        _selectedPetID = State(initialValue: preSelectedPetID)
+    }
     
     var body: some View {
         NavigationStack {
             VStack(spacing: 30) {
-                // Header & Animation Area
+                // Header
                 VStack(spacing: 16) {
-                    ZStack {
-                        Circle()
-                            .stroke(Color.blue.opacity(0.2), lineWidth: 2)
-                            .frame(width: 120, height: 120)
-                        
-                        if viewModel.isScanning {
-                            Circle()
-                                .stroke(Color.blue, lineWidth: 2)
-                                .frame(width: 120, height: 120)
-                                .scaleEffect(viewModel.isScanning ? 1.5 : 1.0)
-                                .opacity(viewModel.isScanning ? 0 : 1)
-                                .animation(.easeOut(duration: 1.5).repeatForever(autoreverses: false), value: viewModel.isScanning)
-                        }
-                        
-                        Image(systemName: "sensor.tag.radiowaves.forward")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.blue)
-                    }
-                    .padding(.top, 20)
+                    Image(systemName: "sensor.tag.radiowaves.forward")
+                        .font(.system(size: 60))
+                        .foregroundStyle(.blue)
+                        .padding(.top, 20)
                     
-                    Text(viewModel.isScanning ? "Searching for Tags..." : "Add a New Tag")
-                        .font(.title2.bold())
+                    Text("Pair Your Tag")
+                        .font(.title.bold())
                     
-                    Text("Make sure your pet's tag is turned on and nearby.")
+                    Text("PetWatch uses Apple's Find My technology to track your pets across millions of devices.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
                 
-                // Discovered Tags List
-                List {
-                    if viewModel.tags.isEmpty {
-                        if !viewModel.isScanning {
-                            Section {
-                                Button {
-                                    viewModel.scanForTags()
-                                } label: {
-                                    HStack {
-                                        Spacer()
-                                        Text("Scan for Nearby Tags")
-                                            .fontWeight(.semibold)
-                                        Spacer()
-                                    }
-                                }
-                                .padding(.vertical, 8)
+                // Pet Selection
+                if !pets.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("1. Select a Pet")
+                            .font(.headline)
+                        
+                        Picker("Pet", selection: $selectedPetID) {
+                            ForEach(pets) { pet in
+                                Text(pet.name).tag(Optional(pet.id))
                             }
                         }
-                    } else {
-                        Section("Discovered Tags") {
-                            ForEach(viewModel.tags) { tag in
-                                HStack {
-                                    Image(systemName: "tag.fill")
-                                        .foregroundStyle(.blue)
-                                        .padding(8)
-                                        .background(Color.blue.opacity(0.1))
-                                        .clipShape(Circle())
-                                    
-                                    VStack(alignment: .leading) {
-                                        Text(tag.name)
-                                            .font(.headline)
-                                        Text(tag.isConnected ? "Ready to Pair" : "Available")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    Button("Add") {
-                                        viewModel.connect(to: tag)
-                                        // In a real app, this would also save the tag to the user's pets
-                                        dismiss()
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .clipShape(Capsule())
-                                }
-                                .padding(.vertical, 4)
-                            }
-                        }
+                        .pickerStyle(.menu)
+                        .buttonStyle(.bordered)
                     }
+                    .padding(.horizontal)
                 }
-                .listStyle(.insetGrouped)
+                
+                Spacer()
+                
+                // Pairing Button (Modern AccessorySetupKit Flow)
+                VStack(spacing: 12) {
+                    Text("2. Connect Hardware")
+                        .font(.headline)
+                    
+                    Button {
+                        presentAccessoryPicker()
+                    } label: {
+                        HStack {
+                            Image(systemName: "plus.circle.fill")
+                            Text("Find Nearby Tag")
+                        }
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .disabled(selectedPetID == nil)
+                    
+                    if locationManager.petLocation == nil {
+                        Text("Waiting for GPS lock...")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    
+                    Text("Compatible with Chipolo and Find My tags.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
             }
-            .navigationTitle("New Tag")
+            .navigationTitle("Find My Setup")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -106,22 +107,100 @@ struct AddTagView: View {
                         dismiss()
                     }
                 }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    if viewModel.isScanning {
-                        Button("Stop") {
-                            viewModel.stopScanning()
-                        }
-                    }
-                }
             }
             .onAppear {
-                viewModel.scanForTags()
+                if selectedPetID == nil && !pets.isEmpty {
+                    selectedPetID = pets.first?.id
+                }
+                
+                // Ensure we have permission and are getting updates
+                if locationManager.authorizationStatus == .notDetermined {
+                    locationManager.requestAuthorization()
+                } else {
+                    locationManager.startTracking()
+                }
+                
+                // Activate session to listen for accessory events
+                session.activate(on: .main) { event in
+                    handleAccessoryEvent(event)
+                }
             }
         }
     }
-}
-
-#Preview {
-    AddTagView()
+    
+    // MARK: - AccessorySetupKit Logic
+    
+    private func presentAccessoryPicker() {
+        // Create a discovery descriptor for Bluetooth tags
+        let descriptor = ASDiscoveryDescriptor()
+        
+        // Find My accessories (like Chipolo Pop) use this service UUID
+        // Setting at least one property is required to avoid the fatal error.
+        descriptor.bluetoothServiceUUID = CBUUID(string: "FD44")
+        
+        let displayItem = ASPickerDisplayItem(
+            name: "Pet Tag",
+            productImage: UIImage(systemName: "tag.circle.fill")!,
+            descriptor: descriptor
+        )
+        
+        // Present the system-standard accessory picker
+        session.showPicker(for: [displayItem]) { error in
+            if let error = error {
+                print("Picker failed: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    private func handleAccessoryEvent(_ event: ASAccessoryEvent) {
+        switch event.eventType {
+        case .accessoryAdded, .accessoryChanged:
+            // Once the user selects a tag in the system picker, it's added here
+            if let accessory = event.accessory {
+                addPairedAccessoryToPet(accessory)
+            }
+        case .pickerDidDismiss:
+            print("Setup picker dismissed")
+        default:
+            break
+        }
+    }
+    
+    private func addPairedAccessoryToPet(_ accessory: ASAccessory) {
+        guard let petID = selectedPetID,
+              let pet = pets.first(where: { $0.id == petID }) else { return }
+        
+        // Ensure we have a valid identifier for the accessory
+        guard let identifier = accessory.bluetoothIdentifier else {
+            print("Accessory has no bluetooth identifier, skipping.")
+            return
+        }
+        
+        // Prevent duplicate tags for the same accessory on this pet
+        if pet.bluetoothTags.contains(where: { $0.identifier == identifier }) {
+            print("Accessory already added to this pet.")
+            dismiss()
+            return
+        }
+        
+        // Create the persistent model from the paired accessory
+        let newTagModel = BluetoothTagModel(
+            identifier: identifier,
+            name: accessory.displayName
+        )
+        
+        // Find My tags automatically provide coordinates via the system
+        // Here we capture the confirmed location from our manager
+        if let currentCoord = locationManager.petLocation?.coordinate {
+            newTagModel.latitude = currentCoord.latitude
+            newTagModel.longitude = currentCoord.longitude
+            newTagModel.lastUpdated = .now
+        }
+        
+        // isTracking will be set to true by BluetoothTagViewModel when it connects
+        newTagModel.isTracking = false
+        
+        pet.bluetoothTags.append(newTagModel)
+        dismiss()
+    }
 }

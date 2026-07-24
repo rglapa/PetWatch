@@ -7,7 +7,7 @@ import SwiftUI
 import CoreBluetooth
 
 struct BluetoothTagManagerView: View {
-    @State private var viewModel = BluetoothTagViewModel()
+    private var viewModel = BluetoothTagViewModel.shared
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {

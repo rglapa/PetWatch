@@ -12,8 +12,14 @@ import Playgrounds
 }
 
 struct ContentView: View {
+    @Environment(\.modelContext) private var modelContext
+    
     var body: some View {
         MainTabView()
+            .onAppear {
+                // Link the background location manager to our database context
+                LocationManager.shared.modelContext = modelContext
+            }
     }
 }
 

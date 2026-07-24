@@ -19,6 +19,11 @@ final class Pet {
     @Relationship(deleteRule: .cascade)
     var pictures: [PetPicture] = []
     
+    @Relationship(deleteRule: .cascade)
+    var bluetoothTags: [BluetoothTagModel] = []
+    
+    var mainPhoto: PetPicture?
+    
     init(name: String, species: String, breed: String) {
         self.name = name
         self.species = species
@@ -35,27 +40,46 @@ extension Pet {
     static var samples: [Pet] {
         let buddy = Pet(name: "Buddy", species: "Dog", breed: "Golden Retriever")
         if let data = imageData(for: "golden_retriever") {
-            buddy.pictures.append(PetPicture(imageData: data))
+            let p1 = PetPicture(imageData: data)
+            let p2 = PetPicture(imageData: data)
+            buddy.pictures.append(p1)
+            buddy.pictures.append(p2)
+            buddy.mainPhoto = p1
+        }
+        buddy.bluetoothTags.append(BluetoothTagModel(identifier: UUID(), name: "Buddy's Collar"))
+        if let tag = buddy.bluetoothTags.first {
+            tag.latitude = 37.7749
+            tag.longitude = -122.4194
+            tag.lastUpdated = .now
         }
         
         let charlie = Pet(name: "Charlie", species: "Dog", breed: "Beagle")
         if let data = imageData(for: "beagle") {
-            charlie.pictures.append(PetPicture(imageData: data))
+            let photo = PetPicture(imageData: data)
+            charlie.pictures.append(photo)
+            charlie.mainPhoto = photo
         }
+        charlie.bluetoothTags.append(BluetoothTagModel(identifier: UUID(), name: "Charlie's Tag"))
         
         let max = Pet(name: "Max", species: "Dog", breed: "German Shepherd")
         if let data = imageData(for: "german_shepherd") {
-            max.pictures.append(PetPicture(imageData: data))
+            let photo = PetPicture(imageData: data)
+            max.pictures.append(photo)
+            max.mainPhoto = photo
         }
         
         let bella = Pet(name: "Bella", species: "Dog", breed: "French Bulldog")
         if let data = imageData(for: "french_bulldog") {
-            bella.pictures.append(PetPicture(imageData: data))
+            let photo = PetPicture(imageData: data)
+            bella.pictures.append(photo)
+            bella.mainPhoto = photo
         }
         
         let lucy = Pet(name: "Lucy", species: "Dog", breed: "Poodle")
         if let data = imageData(for: "poodle") {
-            lucy.pictures.append(PetPicture(imageData: data))
+            let photo = PetPicture(imageData: data)
+            lucy.pictures.append(photo)
+            lucy.mainPhoto = photo
         }
         
         return [buddy, charlie, max, bella, lucy]
@@ -91,3 +115,20 @@ final class PetOwner {
     }
     
 }
+@Model
+final class BluetoothTagModel {
+    var identifier: UUID
+    var name: String
+    var latitude: Double?
+    var longitude: Double?
+    var lastUpdated: Date?
+    var isTracking: Bool = false // New property for real-time tracking state
+    
+    var pet: Pet?
+    
+    init(identifier: UUID, name: String) {
+        self.identifier = identifier
+        self.name = name
+    }
+}
+

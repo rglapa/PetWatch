@@ -31,6 +31,9 @@ struct BluetoothTag: Identifiable, Hashable {
 
 @Observable
 class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+    // Shared instance to avoid multiple CBCentralManagers (fixes XPC errors)
+    static let shared = BluetoothTagViewModel()
+    
     var tags: [BluetoothTag] = []
     var isScanning = false
     var bluetoothState: CBManagerState = .unknown
@@ -38,7 +41,7 @@ class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     private var centralManager: CBCentralManager!
     private var discoveredPeripherals: [UUID: CBPeripheral] = [:]
     
-    override init() {
+    private override init() {
         super.init()
         self.centralManager = CBCentralManager(delegate: self, queue: .main)
     }
@@ -53,11 +56,9 @@ class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         tags.removeAll()
         discoveredPeripherals.removeAll()
         
-        // Scan for all peripherals (passing nil for services)
-        // In a real app, you'd likely scan for specific pet tag service UUIDs
         centralManager.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
         
-        // Stop scanning after 10 seconds to save battery
+        // Stop scanning after 10 seconds
         Task {
             try? await Task.sleep(for: .seconds(10))
             await MainActor.run {
@@ -95,7 +96,6 @@ class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
         let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? "Unknown Tag"
         
-        // Only add if it's not already in the list
         if discoveredPeripherals[peripheral.identifier] == nil {
             discoveredPeripherals[peripheral.identifier] = peripheral
             
@@ -103,7 +103,7 @@ class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 id: peripheral.identifier,
                 name: name,
                 isConnected: false,
-                batteryLevel: 1.0, // Battery usually requires connecting and reading a characteristic
+                batteryLevel: 1.0,
                 peripheral: peripheral
             )
             
@@ -115,14 +115,19 @@ class BluetoothTagViewModel: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         if let index = tags.firstIndex(where: { $0.id == peripheral.identifier }) {
             tags[index].isConnected = true
             peripheral.delegate = self
-            // Discover services to find battery info, etc.
             peripheral.discoverServices(nil)
+            
+            // REAL-TIME: Enable background tracking for this tag
+            LocationManager.shared.setTracking(true, for: peripheral.identifier)
         }
     }
     
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         if let index = tags.firstIndex(where: { $0.id == peripheral.identifier }) {
             tags[index].isConnected = false
+            
+            // REAL-TIME: Stop background tracking for this tag
+            LocationManager.shared.setTracking(false, for: peripheral.identifier)
         }
     }
     

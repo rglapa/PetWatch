@@ -7,38 +7,42 @@
 
 import SwiftUI
 import MapKit
+import SwiftData
 
 struct MapView: View {
+    // Query all tags from the database to show them on the map
+    @Query private var allTags: [BluetoothTagModel]
+    
     let sanFrancisco = CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194)
     
     // Use the centralized LocationManager from PetMonitor.swift
-    @State private var locationManager = LocationManager()
+    @State private var locationManager = LocationManager.shared
     @State private var showingBackgroundSettings = false
     @State private var showingTagManager = false
     @State private var showingAddTag = false
     
     // Camera Position wrapper
     @State private var cameraPosition: MapCameraPosition = .userLocation(fallback: .automatic)
+    @State private var selectedTagID: PersistentIdentifier?
+    @State private var showingPetDetailSheet = false
+    @State private var sheetDetent: PresentationDetent = .medium
     
     var body: some View {
         NavigationStack {
-            ZStack {
-                Map(position: $cameraPosition) {
+            ZStack(alignment: .bottom) {
+                Map(position: $cameraPosition, selection: $selectedTagID) {
                     // Shows the blue dot for user location
                     UserAnnotation()
                     
                     // Standard system balloon marker
                     Marker("SF City Hall", coordinate: sanFrancisco)
                     
-                    // If we have a tracked pet location, show it
-                    if let location = locationManager.petLocation {
-                        Annotation("Pet", coordinate: location.coordinate) {
-                            Image(systemName: "pawprint.circle.fill")
-                                .resizable()
-                                .frame(width: 30, height: 30)
-                                .foregroundStyle(.orange)
-                                .background(.white)
-                                .clipShape(Circle())
+                    // Show every tag from the database as a "dot" (Marker)
+                    ForEach(allTags) { tag in
+                        if let lat = tag.latitude, let lon = tag.longitude {
+                            Marker(tag.name, systemImage: "pawprint.fill", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+                                .tint(.orange)
+                                .tag(tag.id) // Explicitly tag each marker with the model's stable ID
                         }
                     }
                 }
@@ -47,6 +51,19 @@ struct MapView: View {
                     MapUserLocationButton()
                     MapCompass()
                     MapScaleView()
+                }
+                .onChange(of: selectedTagID) { oldValue, newValue in
+                    if let newValue {
+                        if let tag = allTags.first(where: { $0.id == newValue }), 
+                           let lat = tag.latitude, 
+                           let lon = tag.longitude {
+                            withAnimation {
+                                cameraPosition = .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), distance: 1000))
+                            }
+                        }
+                        // Show the sheet when a tag is selected
+                        showingPetDetailSheet = true
+                    }
                 }
                 
                 // Add Tag Floating Button
@@ -73,7 +90,7 @@ struct MapView: View {
                 // Overlay for background tracking status
                 VStack {
                     Spacer()
-                    if locationManager.authorizationStatus != .authorizedAlways {
+                    if locationManager.authorizationStatus != .authorizedAlways && selectedTagID == nil {
                         VStack(spacing: 12) {
                             Text("Background Tracking Disabled")
                                 .font(.headline)
@@ -105,13 +122,13 @@ struct MapView: View {
                     }
                 }
                 
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        locationManager.startTracking()
-                    } label: {
-                        Label("Start Tracking", systemImage: "play.fill")
-                    }
-                }
+//                ToolbarItem(placement: .topBarTrailing) {
+//                    Button {
+//                        locationManager.startTracking()
+//                    } label: {
+//                        Label("Start Tracking", systemImage: "play.fill")
+//                    }
+//                }
             }
             .sheet(isPresented: $showingTagManager) {
                 BluetoothTagManagerView()
@@ -120,8 +137,24 @@ struct MapView: View {
             .sheet(isPresented: $showingAddTag) {
                 AddTagView()
             }
+            .sheet(isPresented: $showingPetDetailSheet, onDismiss: {
+                selectedTagID = nil
+                sheetDetent = .medium // Reset for next time
+            }) {
+                if let selectedTagID, 
+                   let selectedTag = allTags.first(where: { $0.id == selectedTagID }), 
+                   let pet = selectedTag.pet {
+                    PetIconView(pet: pet, currentDetent: $sheetDetent)
+                        .presentationDetents([.medium, .large], selection: $sheetDetent)
+                        .presentationDragIndicator(.visible)
+                }
+            }
             .onAppear {
                 locationManager.requestAuthorization()
+                locationManager.startTracking()
+            }
+            .onDisappear {
+                locationManager.stopTracking()
             }
         }
     }
@@ -129,4 +162,5 @@ struct MapView: View {
 
 #Preview {
     MapView()
+        .modelContainer(for: Pet.self, inMemory: true)
 }
