@@ -7,6 +7,9 @@
 
 import Foundation
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @Model
 final class Pet {
@@ -33,8 +36,16 @@ final class Pet {
 
 extension Pet {
     private static func imageData(for resource: String) -> Data? {
-        guard let url = Bundle.main.url(forResource: resource, withExtension: "jpg") else { return nil }
-        return try? Data(contentsOf: url)
+        if let url = Bundle.main.url(forResource: resource, withExtension: "jpg") ?? Bundle.main.url(forResource: resource, withExtension: "jpg", subdirectory: "SampleImages"),
+           let data = try? Data(contentsOf: url) {
+            return data
+        }
+        #if canImport(UIKit)
+        if let image = UIImage(named: resource), let data = image.jpegData(compressionQuality: 0.8) {
+            return data
+        }
+        #endif
+        return nil
     }
     
     static var samples: [Pet] {
@@ -122,13 +133,22 @@ final class BluetoothTagModel {
     var latitude: Double?
     var longitude: Double?
     var lastUpdated: Date?
-    var isTracking: Bool = false // New property for real-time tracking state
+    var isTracking: Bool = true // Default to true so tags update automatically
+    var distanceFromPhone: Double = 5.0 // Distance in meters (simulated or ToF)
+    var tagTypeRawValue: String = "BLE RSSI"
+    var bearingAzimuth: Double? // Azimuth angle in radians for UWB directional tracking
     
     var pet: Pet?
     
-    init(identifier: UUID, name: String) {
+    var rangingTechnology: RangingTechnology {
+        get { RangingTechnology(rawValue: tagTypeRawValue) ?? .bleRSSI }
+        set { tagTypeRawValue = newValue.rawValue }
+    }
+    
+    init(identifier: UUID, name: String, technology: RangingTechnology = .bleRSSI) {
         self.identifier = identifier
         self.name = name
+        self.tagTypeRawValue = technology.rawValue
     }
 }
 

@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import Playgrounds
 
+#if os(iOS)
 @main struct MyApp: App {
     var body: some Scene {
         WindowGroup {
@@ -10,12 +11,14 @@ import Playgrounds
         .modelContainer(for: Pet.self)
     }
 }
+#endif
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     
     var body: some View {
         MainTabView()
+            .environment(LocationManager.shared)
             .onAppear {
                 // Link the background location manager to our database context
                 LocationManager.shared.modelContext = modelContext
